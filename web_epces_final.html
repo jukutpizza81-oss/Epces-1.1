@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EPCES System</title>
+    
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Load FontAwesome Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- Load React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Load Babel for JSX compiling in browser -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: #f8fafc;
+        }
+        
+        /* Custom Scrollbar responsif web & mobile */
+        ::-webkit-scrollbar { width: 10px; height: 10px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 8px; }
+        ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 8px; border: 2px solid #f1f5f9; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+        
+        /* Swipeable Area (Horizontal scroll hide untuk UI yang bersih) */
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Animation for notifications & fade in */
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .animate-slide-in { animation: slideIn 0.3s ease-out forwards; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in { animation: fadeIn 0.4s ease-out forwards; }
+    </style>
+</head>
+<body>
+    <!-- Root Element for React -->
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo, useRef } = React;
+
+        // ==========================================
+        // URL GOOGLE APPS SCRIPT YANG SUDAH DIPERBAIKI
+        const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx1AXDMbTqqaFC9I1k7Ti6aiz_3ehqTOz39uV_-LHqhWO8hqveyTtfnEd8HC4Co5ef6cw/exec"; 
+        // ==========================================
+
+        const isCloudActive = GOOGLE_SCRIPT_URL && !GOOGLE_SCRIPT_URL.includes("PASTE_LINK_ANDA_DI_SINI") && GOOGLE_SCRIPT_URL.trim() !== "";
+
+        const GRADES = {
+            A: { value: 100, label: 'A', color: 'bg-green-500' },
+            B: { value: 85, label: 'B', color: 'bg-blue-500' },
+            C: { value: 70, label: 'C', color: 'bg-yellow-400' },
+            D: { value: 50, label: 'D', color: 'bg-orange-500' },
+            E: { value: 40, label: 'E', color: 'bg-red-500' }
+        };
+
+        const initialEmployeeData = { name: "", nik: "", position: "", department: "", site: "", supervisor: "", period: "" };
+
+        const mockEmployees = [
+            { id: 'm1', name: "Syamsi 'un", nik: "3-100000", position: "Support OP", department: "Operation", site: "Embalut", supervisor: "Hj. Aspul" },
+            { id: 'm2', name: "Ahmad Yani", nik: "3-100001", position: "Operator", department: "Operation", site: "Site A", supervisor: "Budi Santoso" },
+            { id: 'm3', name: "Siti Nurhaliza", nik: "3-100002", position: "Mechanic", department: "Maintenance", site: "Site B", supervisor: "Andi Wijaya" }
+        ];
+
+        const mockOptions = {
+            departments: ['Operation', 'Engineering', 'Maintenance', 'HR', 'Finance', 'HSE', 'Logistic'],
+            sites: ['Embalut', 'Site A', 'Site B', 'Head Office', 'Site C'],
+            positions: ['Support OP', 'Operator', 'Mechanic', 'Supervisor', 'Manager', 'Admin', 'Foreman'],
+            periods: ['01 Jan 2026 s/d 30 Apr 2026', '01 Mei 2026 s/d 31 Ags 2026', '01 Sep 2026 s/d 31 Des 2026']
+        };
+
+        const initialCategories = [
+            {
+                id: 'discipline', name: 'DISCIPLINE', weight: 20,
+                indicators: [
+                { id: 'd1', name: 'Datang tepat waktu', grade: '' },
+                { id: 'd2', name: 'Mematuhi jam kerja', grade: '' },
+                { id: 'd3', name: 'Mematuhi SOP', grade: '' },
+                { id: 'd4', name: 'Menggunakan APD', grade: '' },
+                { id: 'd5', name: 'Tidak menerima SP', grade: '' },
+                { id: 'd6', name: 'Menjaga kebersihan', grade: '' },
+                { id: 'd7', name: 'Instruksi atasan', grade: '' },
+                { id: 'd8', name: 'Tidak meninggalkan area', grade: '' },
+                ]
+            },
+            {
+                id: 'compliance', name: 'COMPLIANCE', weight: 10,
+                indicators: [
+                { id: 'c1', name: 'Safety Talk', grade: '' },
+                { id: 'c2', name: 'Toolbox', grade: '' },
+                { id: 'c3', name: 'MCU', grade: '' },
+                { id: 'c4', name: 'Training', grade: '' },
+                { id: 'c5', name: 'SIMPER', grade: '' },
+                { id: 'c6', name: 'Lapor kesehatan', grade: '' },
+                { id: 'c7', name: 'Dokumen', grade: '' },
+                { id: 'c8', name: 'Patuh kebijakan', grade: '' },
+                ]
+            },
+            {
+                id: 'productivity', name: 'PRODUCTIVITY', weight: 20,
+                indicators: [
+                { id: 'p1', name: 'Target', grade: '' },
+                { id: 'p2', name: 'Jam operasi', grade: '' },
+                { id: 'p3', name: 'Idle', grade: '' },
+                { id: 'p4', name: 'BBM', grade: '' },
+                { id: 'p5', name: 'Human error', grade: '' },
+                { id: 'p6', name: 'Jaga unit', grade: '' },
+                { id: 'p7', name: 'Kualitas', grade: '' },
+                { id: 'p8', name: 'Tepat waktu', grade: '' },
+                ]
+            },
+            {
+                id: 'attitude', name: 'ATTITUDE', weight: 15,
+                indicators: [
+                { id: 'a1', name: 'Jujur', grade: '' },
+                { id: 'a2', name: 'Tanggung jawab', grade: '' },
+                { id: 'a3', name: 'Komunikasi', grade: '' },
+                { id: 'a4', name: 'Kerja sama', grade: '' },
+                { id: 'a5', name: 'Masukan', grade: '' },
+                { id: 'a6', name: 'Inisiatif', grade: '' },
+                { id: 'a7', name: 'Teladan', grade: '' },
+                { id: 'a8', name: 'Nama baik', grade: '' },
+                ]
+            },
+            {
+                id: 'safety', name: 'SAFETY', weight: 15, 
+                indicators: [
+                { id: 's1', name: 'Tidak kecelakaan', grade: '' },
+                { id: 's2', name: 'Tidak unsafe act', grade: '' },
+                { id: 's3', name: 'Tidak damage', grade: '' },
+                { id: 's4', name: 'APD', grade: '' },
+                { id: 's5', name: 'Prestart', grade: '' },
+                { id: 's6', name: 'Near miss', grade: '' },
+                { id: 's7', name: 'Lalu lintas', grade: '' },
+                { id: 's8', name: 'Patuh K3', grade: '' },
+                ]
+            }
+        ];
+
+        const App = () => {
+            const [employeeData, setEmployeeData] = useState(initialEmployeeData);
+            const [categories, setCategories] = useState(JSON.parse(JSON.stringify(initialCategories)));
+            const [editingId, setEditingId] = useState(null);
+            
+            const [notification, setNotification] = useState({ show: false, message: '', type: 'success', subtext: '' });
+            const [activeTab, setActiveTab] = useState('form');
+            const [savedRecords, setSavedRecords] = useState([]);
+            const [isEditingHeader, setIsEditingHeader] = useState(true);
+
+            const [isSavingRecord, setIsSavingRecord] = useState(false);
+            const [isSyncing, setIsSyncing] = useState(false);
+
+            const [masterEmployees, setMasterEmployees] = useState(mockEmployees);
+            const [empFormData, setEmpFormData] = useState({ name: '', nik: '', position: '', department: '', site: '', supervisor: '' });
+            const [editingEmpId, setEditingEmpId] = useState(null);
+
+            const showNotification = (message, type = 'success', subtext = '') => {
+                setNotification({ show: true, message, type, subtext });
+                setTimeout(() => setNotification({ show: false, message: '', type: 'success', subtext: '' }), 5000);
+            };
+
+            useEffect(() => {
+                if (!isCloudActive) {
+                    showNotification("Mode Lokal Aktif", "success", "Buka tab Code untuk menyesuaikan URL Google Script.");
+                    return;
+                }
+
+                const fetchBackendData = async () => {
+                    setIsSyncing(true);
+                    try {
+                        const evalRes = await fetch(`${GOOGLE_SCRIPT_URL}?action=getEvaluasi`);
+                        const evalText = await evalRes.text();
+                        
+                        try {
+                            const evalData = JSON.parse(evalText);
+                            if (evalData.status === 'success' && evalData.data) {
+                                setSavedRecords(evalData.data.reverse());
+                            }
+                        } catch (err) {
+                            console.error("Respon bukan JSON:", evalText.substring(0, 100));
+                            showNotification("Gagal membaca data dari Database", "error", "Periksa pengaturan 'Akses' di Google Apps Script (Harus 'Anyone').");
+                        }
+
+                        const empRes = await fetch(`${GOOGLE_SCRIPT_URL}?action=getKaryawan`);
+                        const empText = await empRes.text();
+                        
+                        try {
+                            const empData = JSON.parse(empText);
+                            if (empData.status === 'success' && empData.data) {
+                                if(empData.data.length > 0) {
+                                    setMasterEmployees(empData.data.reverse());
+                                }
+                            }
+                        } catch (err) {}
+                    } catch (error) {
+                        console.error("Gagal sinkronisasi:", error);
+                        showNotification("Gagal konek ke Database Cloud.", "error", "Pastikan koneksi internet stabil.");
+                    } finally {
+                        setIsSyncing(false);
+                    }
+                };
+                
+                fetchBackendData();
+            }, []);
+
+            const handleGradeChange = (categoryId, indicatorId, newGrade) => {
+                setCategories(prevCategories => 
+                    prevCategories.map(cat => {
+                        if (cat.id === categoryId) {
+                            return {
+                                ...cat,
+                                indicators: cat.indicators.map(ind => 
+                                    ind.id === indicatorId ? { ...ind, grade: newGrade } : ind
+                                )
+                            };
+                        }
+                        return cat;
+                    })
+                );
+            };
+
+            const calculateCategoryScores = (category) => {
+                const totalRawScore = category.indicators.reduce((sum, ind) => sum + (ind.grade ? GRADES[ind.grade].value : 0), 0);
+                const indicatorCount = category.indicators.length;
+                const averageScore = indicatorCount > 0 ? totalRawScore / indicatorCount : 0;
+                const weightedScore = (averageScore * category.weight) / 100;
+                return { totalRawScore, averageScore, weightedScore };
+            };
+
+            const totalFinalScore = useMemo(() => categories.reduce((sum, cat) => sum + calculateCategoryScores(cat).weightedScore, 0), [categories]);
+            const totalWeight = useMemo(() => categories.reduce((sum, cat) => sum + cat.weight, 0), [categories]);
+
+            const handleHeaderChange = (e) => {
+                const { name, value } = e.target;
+                if (name === 'name') {
+                    const selectedEmp = masterEmployees.find(emp => emp.name === value);
+                    if (selectedEmp) {
+                        setEmployeeData(prev => ({
+                            ...prev, name: selectedEmp.name, nik: selectedEmp.nik, position: selectedEmp.position,
+                            department: selectedEmp.department, site: selectedEmp.site, supervisor: selectedEmp.supervisor
+                        }));
+                        showNotification(`Data ${selectedEmp.name} ter-load otomatis.`);
+                        return;
+                    }
+                }
+                setEmployeeData(prev => ({ ...prev, [name]: value }));
+            };
+
+            const resetForm = () => {
+                setEmployeeData(initialEmployeeData);
+                setCategories(JSON.parse(JSON.stringify(initialCategories)));
+                setEditingId(null);
+                showNotification("Formulir telah di-reset.");
+            };
+
+            const handleSaveRecord = async () => {
+                if (!employeeData.name || !employeeData.nik) {
+                    showNotification("Pilih Nama & NIK terlebih dahulu!", "error", "Kolom nama dan NIK di atas wajib diisi.");
+                    return;
+                }
+
+                setIsSavingRecord(true);
+                const newRecord = {
+                    id: editingId || Date.now().toString(),
+                    dateSaved: new Date().toLocaleString('id-ID'),
+                    employeeData: { ...employeeData },
+                    finalScore: totalFinalScore,
+                    categories: JSON.parse(JSON.stringify(categories))
+                };
+
+                if(editingId) {
+                    setSavedRecords(prev => prev.map(rec => rec.id === editingId ? newRecord : rec));
+                } else {
+                    setSavedRecords(prev => [newRecord, ...prev]);
+                }
+
+                if (isCloudActive) {
+                    try {
+                        await fetch(GOOGLE_SCRIPT_URL, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify({ action: 'saveEvaluasi', data: newRecord })
+                        });
+                        showNotification(editingId ? "Update tersimpan ke Cloud!" : "Evaluasi disimpan ke Cloud Database!");
+                    } catch (error) {
+                        showNotification("Tersimpan secara lokal.", "error", "Gagal kirim ke Cloud, mungkin karena jaringan.");
+                    }
+                } else {
+                    showNotification("Evaluasi disimpan secara lokal.", "success", "Mode Cloud belum diaktifkan.");
+                }
+                
+                setIsSavingRecord(false);
+                setEditingId(null);
+                setCategories(JSON.parse(JSON.stringify(initialCategories)));
+                setEmployeeData(initialEmployeeData);
+            };
+
+            const handleDeleteRecord = async (id) => {
+                if(!confirm("Yakin ingin menghapus data evaluasi ini?")) return;
+                
+                setSavedRecords(prev => prev.filter(record => record.id !== id));
+                if(editingId === id) setEditingId(null);
+                showNotification("Data evaluasi dihapus.");
+
+                if (isCloudActive) {
+                    try {
+                        await fetch(GOOGLE_SCRIPT_URL, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify({ action: 'deleteEvaluasi', data: { id: id } })
+                        });
+                    } catch (e) {}
+                }
+            };
+
+            const exportToExcel = () => {
+                if (savedRecords.length === 0) return showNotification("Tidak ada data.", "error");
+                const headers = ["Tanggal", "Nama", "NIK", "Jabatan", "Departemen", "Site", "Supervisor", "Periode", "S. Discipline", "S. Compliance", "S. Productivity", "S. Attitude", "S. Safety", "Total Akhir"];
+                const csvRows = [headers.join(",")];
+                savedRecords.forEach(r => {
+                    const ed = r.employeeData;
+                    const getCatScore = (catId) => {
+                        const cat = r.categories.find(c => c.id === catId);
+                        if (!cat) return 0;
+                        const tr = cat.indicators.reduce((sum, ind) => sum + (ind.grade ? GRADES[ind.grade].value : 0), 0);
+                        return ((cat.indicators.length > 0 ? tr / cat.indicators.length : 0) * cat.weight / 100).toFixed(2);
+                    };
+                    csvRows.push([`"${r.dateSaved}"`,`"${ed.name}"`,`"${ed.nik}"`,`"${ed.position}"`,`"${ed.department}"`,`"${ed.site}"`,`"${ed.supervisor}"`,`"${ed.period}"`,getCatScore('discipline'),getCatScore('compliance'),getCatScore('productivity'),getCatScore('attitude'),getCatScore('safety'),r.finalScore.toFixed(2)].join(","));
+                });
+                const blob = new Blob([csvRows.join("\n")], { type: 'text/csv;charset=utf-8;' });
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(blob);
+                link.download = `Data_Evaluasi_EPCES_${new Date().getTime()}.csv`;
+                link.click();
+            };
+
+            const handleEmpFormChange = (e) => setEmpFormData({...empFormData, [e.target.name]: e.target.value});
+            const handleEmpKeyDown = (e) => { if(e.key === 'Enter') handleSaveEmployee(); };
+
+            const handleEditEmployee = (emp) => {
+                setEmpFormData(emp);
+                setEditingEmpId(emp.id);
+            };
+
+            const handleSaveEmployee = async () => {
+                if (!empFormData.name || !empFormData.nik) return showNotification("Nama & NIK wajib diisi!", "error");
+                
+                const newEmp = { ...empFormData, id: editingEmpId || Date.now().toString() };
+                
+                if (editingEmpId) {
+                    setMasterEmployees(prev => prev.map(e => e.id === editingEmpId ? newEmp : e));
+                    showNotification("Data karyawan diupdate.");
+                } else {
+                    setMasterEmployees(prev => [newEmp, ...prev]);
+                    showNotification("Karyawan ditambahkan.");
+                }
+                
+                if (isCloudActive) {
+                    try {
+                        await fetch(GOOGLE_SCRIPT_URL, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify({ action: 'saveKaryawan', data: newEmp })
+                        });
+                    } catch (e) { showNotification("Gagal simpan ke cloud.", "error"); }
+                }
+                setEmpFormData({ name: '', nik: '', position: '', department: '', site: '', supervisor: '' });
+                setEditingEmpId(null);
+            };
+
+            const handleDeleteEmployee = async (id) => {
+                if(!confirm("Hapus karyawan dari Master Data?")) return;
+                
+                setMasterEmployees(prev => prev.filter(emp => emp.id !== id));
+                showNotification("Karyawan dihapus.");
+                if (isCloudActive) {
+                    try {
+                        await fetch(GOOGLE_SCRIPT_URL, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify({ action: 'deleteKaryawan', data: { id: id } })
+                        });
+                    } catch(e) {}
+                }
+            };
+
+            const handleFileUpload = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const lines = event.target.result.split('\n').filter(line => line.trim() !== '');
+                    if(lines.length < 2) return showNotification("File kosong atau format salah.", "error");
+                    
+                    const headers = lines[0].split(',').map(h => h.trim().replace(/['"]/g, '').toLowerCase());
+                    const newEmployees = [];
+                    for (let i = 1; i < lines.length; i++) {
+                        const values = lines[i].split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map(v => v.trim().replace(/^"|"$/g, ''));
+                        let emp = { id: Date.now() + i };
+                        headers.forEach((header, index) => {
+                            const val = values[index] || '';
+                            if (header.includes('nama') || header === 'name') emp.name = val;
+                            if (header.includes('nik')) emp.nik = val;
+                            if (header.includes('jabatan') || header === 'position') emp.position = val;
+                            if (header.includes('departemen') || header.includes('dept')) emp.department = val;
+                            if (header.includes('site')) emp.site = val;
+                            if (header.includes('supervisor') || header.includes('spv')) emp.supervisor = val;
+                        });
+                        if (emp.name && emp.nik) newEmployees.push(emp);
+                    }
+                    if (newEmployees.length > 0) {
+                        setMasterEmployees(prev => [...prev, ...newEmployees]);
+                        newEmployees.forEach(emp => {
+                            if(isCloudActive) {
+                                fetch(GOOGLE_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'saveKaryawan', data: emp }) });
+                            }
+                        });
+                        showNotification(`${newEmployees.length} karyawan di-import.`);
+                    } else {
+                        showNotification("Gagal! Pastikan CSV punya kolom Nama & NIK", "error");
+                    }
+                };
+                reader.readAsText(file);
+                e.target.value = null;
+            };
+
+            const HeaderSection = () => (
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 md:p-6 mb-6 relative overflow-hidden">
+                    <div className="absolute top-0 left-0 w-2 h-full bg-blue-600"></div>
+                    
+                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+                        <div>
+                            <h1 className="text-xl md:text-2xl font-bold text-slate-800 tracking-tight">EPCES</h1>
+                            <p className="text-xs md:text-sm text-slate-500 font-medium tracking-wide">EMPLOYEE PERFORMANCE CONTRACT EVALUATING SYSTEM</p>
+                            {editingId && <span className="inline-block mt-2 text-xs font-bold bg-yellow-100 text-yellow-800 px-2 py-1 rounded">Mode Edit Database Aktif</span>}
+                        </div>
+                        <button onClick={() => setIsEditingHeader(!isEditingHeader)} className={`text-sm py-2 px-4 rounded-lg transition-colors font-medium flex items-center gap-2 ${isEditingHeader ? 'bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
+                            <i className={isEditingHeader ? "fa-solid fa-circle-check" : "fa-solid fa-file-signature"}></i>
+                            {isEditingHeader ? 'Tutup Filter' : 'Buka Filter Data'}
+                        </button>
+                    </div>
+
+                    <div className="bg-slate-50 rounded-lg p-4 md:p-5 border border-slate-100">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-y-4 gap-x-6">
+                            
+                            <div className="flex flex-col gap-1">
+                                <label className="text-xs font-semibold text-slate-500 uppercase flex items-center gap-1.5"><i className="fa-solid fa-user text-blue-500"></i> Nama</label>
+                                {isEditingHeader ? (
+                                    <div className="relative">
+                                        <select name="name" value={employeeData.name} onChange={handleHeaderChange} className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-sm outline-none focus:ring-2 focus:ring-blue-500 appearance-none cursor-pointer">
+                                            <option value="">Pilih Nama...</option>
+                                            {masterEmployees.map(emp => <option key={emp.id} value={emp.name}>{emp.name}</option>)}
+                                        </select>
+                                        <i className="fa-solid fa-chevron-down absolute right-3 top-3 text-slate-400 pointer-events-none text-xs"></i>
+                                    </div>
+                                ) : <div className="text-sm font-medium p-2 bg-white rounded border border-slate-200 shadow-sm">{employeeData.name || '-'}</div>}
+                            </div>
+
+                            {[
+                                { name: 'nik', icon: 'fa-id-badge', label: 'NIK', options: [...new Set(masterEmployees.map(e=>e.nik))] },
+                                { name: 'department', icon: 'fa-building', label: 'Departemen', options: [...new Set(masterEmployees.map(e=>e.department)), ...mockOptions.departments] },
+                                { name: 'site', icon: 'fa-location-dot', label: 'Site', options: [...new Set(masterEmployees.map(e=>e.site)), ...mockOptions.sites] },
+                                { name: 'position', icon: 'fa-briefcase', label: 'Jabatan', options: [...new Set(masterEmployees.map(e=>e.position)), ...mockOptions.positions] },
+                                { name: 'supervisor', icon: 'fa-user-tie', label: 'Supervisor', options: [...new Set(masterEmployees.map(e=>e.supervisor))] },
+                                { name: 'period', icon: 'fa-calendar-days', label: 'Periode', options: mockOptions.periods, colSpan: 'lg:col-span-3 sm:col-span-2' }
+                            ].map(field => (
+                                <div key={field.name} className={`flex flex-col gap-1 ${field.colSpan || ''}`}>
+                                    <label className="text-xs font-semibold text-slate-500 uppercase flex items-center gap-1.5"><i className={`fa-solid ${field.icon} text-blue-500`}></i> {field.label}</label>
+                                    {isEditingHeader ? (
+                                        <div className="relative">
+                                            <select name={field.name} value={employeeData[field.name] || ''} onChange={handleHeaderChange} className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-sm outline-none focus:ring-2 focus:ring-blue-500 appearance-none cursor-pointer">
+                                                <option value="">Pilih {field.label}...</option>
+                                                {field.options.filter(Boolean).map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                                            </select>
+                                            <i className="fa-solid fa-chevron-down absolute right-3 top-3 text-slate-400 pointer-events-none text-xs"></i>
+                                        </div>
+                                    ) : <div className="text-sm font-medium p-2 bg-white rounded border border-slate-200 shadow-sm">{employeeData[field.name] || '-'}</div>}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const CategoryTable = ({ category, index }) => {
+                const scores = calculateCategoryScores(category);
+                const bgColors = ['bg-[#c3d7f1]', 'bg-[#c6c6c6]', 'bg-[#d5d2b7]', 'bg-[#89a8d0]', 'bg-[#93c7d6]'];
+                return (
+                    <div className={`mb-6 rounded-xl overflow-hidden border-2 border-slate-800 shadow-md ${bgColors[index % 5]}`}>
+                        <div className="bg-slate-800 text-white px-4 py-2 flex justify-between items-center">
+                            <h3 className="font-bold tracking-wider text-sm">{category.name}</h3>
+                            <span className="text-xs bg-slate-700 px-2 py-1 rounded border border-slate-600">Bobot: {category.weight}%</span>
+                        </div>
+                        <div className="flex flex-col md:flex-row">
+                            <div className="flex-grow p-1 overflow-x-auto w-full">
+                                <table className="w-full min-w-[700px] text-sm bg-white/50 border-collapse border border-slate-800/20">
+                                    <thead>
+                                        <tr className="bg-slate-800/10 border-b-2 border-slate-800">
+                                            <th className="p-2 w-10 text-center border-r border-slate-800/30">No</th>
+                                            <th className="p-2 text-left border-r border-slate-800/30">Indikator</th>
+                                            {Object.keys(GRADES).map(g => <th key={g} className="p-1 w-10 text-center border-r border-slate-800/30 font-bold">{g}<br/><span className="text-[10px] font-normal">{GRADES[g].value}</span></th>)}
+                                            <th className="p-2 w-16 text-center border-l-2 border-slate-800">Score</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {category.indicators.map((ind, idx) => (
+                                            <tr key={ind.id} className="border-b border-slate-800/20 hover:bg-white/40">
+                                                <td className="p-2 text-center border-r border-slate-800/30">{idx + 1}</td>
+                                                <td className="p-2 border-r border-slate-800/30 font-medium">{ind.name}</td>
+                                                {Object.keys(GRADES).map(g => (
+                                                    <td key={g} className="p-1 text-center border-r border-slate-800/30">
+                                                        <button onClick={() => handleGradeChange(category.id, ind.id, g)} className={`w-8 h-8 rounded font-bold text-xs mx-auto flex items-center justify-center border-2 transition-transform ${ind.grade === g ? `${GRADES[g].color} text-white border-slate-800 shadow-inner scale-110` : 'bg-white text-transparent border-slate-300 hover:bg-slate-100 hover:border-slate-400'}`}>
+                                                            {ind.grade === g ? (g === 'E' ? 'v' : g.toLowerCase()) : ''}
+                                                        </button>
+                                                    </td>
+                                                ))}
+                                                <td className="p-2 text-center font-bold border-l-2 border-slate-800 bg-white/30 text-slate-800">{ind.grade ? GRADES[ind.grade].value : '-'}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div className="w-full md:w-64 p-4 border-t md:border-t-0 md:border-l-2 border-slate-800 flex flex-col justify-center bg-white/20 text-center">
+                                <h4 className="font-bold text-sm mb-4 border-b border-slate-800/20 pb-2 uppercase tracking-widest">Calculation</h4>
+                                <div className="text-xs mb-1 text-slate-600">Rata-rata Score</div>
+                                <div className="font-semibold bg-white/50 py-1 mb-3 rounded border border-slate-800/10">{scores.averageScore.toFixed(3)}</div>
+                                <div className="text-xs mb-1 text-slate-600">Score Berbobot ({category.weight}%)</div>
+                                <div className="text-3xl font-bold text-slate-900 mt-2">{scores.weightedScore.toFixed(2)}</div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            return (
+                <div className="min-h-screen pb-20">
+                    {notification.show && (
+                        <div className={`fixed top-4 right-4 z-50 flex items-start gap-3 px-6 py-4 rounded-xl shadow-2xl animate-slide-in max-w-sm ${notification.type === 'error' ? 'bg-red-600 text-white' : 'bg-slate-900 text-white'}`}>
+                            <i className={`text-xl mt-1 ${notification.type === 'error' ? "fa-solid fa-circle-exclamation text-red-300" : "fa-solid fa-circle-check text-green-400"}`}></i>
+                            <div>
+                                <p className="font-bold text-sm">{notification.message}</p>
+                                {notification.subtext && <p className="text-xs opacity-80 mt-1">{notification.subtext}</p>}
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="bg-slate-900 text-white sticky top-0 z-40 shadow-md">
+                        <div className="max-w-7xl mx-auto px-4 flex justify-between items-center h-16 gap-4">
+                            <div className="font-bold text-lg tracking-wider flex-shrink-0"><span className="bg-blue-600 px-2 py-1 rounded text-white mr-1">EP</span>CES</div>
+                            <div className="flex gap-2 overflow-x-auto hide-scrollbar w-full justify-start md:justify-end py-2">
+                                <button onClick={() => setActiveTab('form')} className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm whitespace-nowrap transition-colors ${activeTab === 'form' ? 'bg-slate-700 text-white' : 'text-slate-300 hover:bg-slate-700 hover:text-white'}`}><i className="fa-solid fa-table-list"></i> Form Evaluasi</button>
+                                <button onClick={() => setActiveTab('database')} className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm whitespace-nowrap transition-colors ${activeTab === 'database' ? 'bg-slate-700 text-white' : 'text-slate-300 hover:bg-slate-700 hover:text-white'}`}><i className="fa-solid fa-database"></i> Database {savedRecords.length > 0 && <span className="bg-blue-500 text-xs px-1.5 py-0.5 rounded-full font-bold ml-1">{savedRecords.length}</span>}</button>
+                                <button onClick={() => setActiveTab('employees')} className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm whitespace-nowrap transition-colors ${activeTab === 'employees' ? 'bg-slate-700 text-white' : 'text-slate-300 hover:bg-slate-700 hover:text-white'}`}><i className="fa-solid fa-users"></i> Master Karyawan</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="py-6 px-4 max-w-7xl mx-auto">
+                        
+                        {activeTab === 'form' && (
+                            <div className="animate-fade-in">
+                                <HeaderSection />
+                                <div className="flex flex-col sm:flex-row justify-between items-center mb-6 bg-white p-3 rounded-lg shadow-sm border border-slate-200 gap-4">
+                                    <div className="text-sm text-slate-500 font-medium px-2 flex items-center gap-2">
+                                        Lengkapi evaluasi. 
+                                        {isSyncing && <span className="text-blue-500 animate-pulse text-xs"><i className="fa-solid fa-cloud-arrow-down"></i> Sync...</span>}
+                                        {editingId && <button onClick={resetForm} className="ml-2 text-blue-600 hover:underline"><i className="fa-solid fa-xmark"></i> Batal Edit (Baru)</button>}
+                                    </div>
+                                    <div className="flex flex-wrap gap-2">
+                                        <button onClick={() => window.print()} className="flex items-center gap-2 bg-slate-100 text-slate-700 px-4 py-2 rounded-lg text-sm font-bold hover:bg-slate-200 border border-slate-300"><i className="fa-solid fa-print"></i> Cetak</button>
+                                        <button onClick={handleSaveRecord} disabled={isSavingRecord} className="flex items-center gap-2 bg-blue-600 text-white px-6 py-2 rounded-lg text-sm font-bold hover:bg-blue-700 disabled:opacity-50 shadow-sm">
+                                            <i className={isSavingRecord ? "fa-solid fa-spinner fa-spin" : "fa-solid fa-floppy-disk"}></i>
+                                            {editingId ? 'Update Data' : 'Simpan Evaluasi'}
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                                {categories.map((cat, i) => <CategoryTable key={cat.id} category={cat} index={i} />)}
+                                
+                                <div className="mt-8 flex justify-end">
+                                    <div className="bg-slate-900 text-white p-6 rounded-xl border border-slate-700 shadow-xl flex items-center gap-8 w-full md:w-auto overflow-hidden">
+                                        <div className="text-center px-2">
+                                            <div className="text-slate-400 text-xs mb-1">TOTAL WEIGHT</div>
+                                            <div className="text-2xl font-bold">{totalWeight}%</div>
+                                        </div>
+                                        <div className="border-l border-slate-700 pl-8 pr-2">
+                                            <div className="text-slate-400 text-xs font-semibold tracking-widest mb-1">GRAND TOTAL SCORE</div>
+                                            <div className={`text-5xl font-black drop-shadow-md ${totalFinalScore >= 85 ? 'text-green-400' : totalFinalScore >= 70 ? 'text-blue-400' : totalFinalScore >= 50 ? 'text-yellow-400' : 'text-red-400'}`}>
+                                                {totalFinalScore.toFixed(2)}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {activeTab === 'database' && (
+                            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 md:p-6 animate-fade-in">
+                                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+                                    <h2 className="text-xl font-bold flex items-center gap-2 text-slate-800"><i className="fa-solid fa-database text-blue-500"></i> Database Evaluasi</h2>
+                                    <button onClick={exportToExcel} disabled={savedRecords.length===0} className="bg-green-600 text-white px-4 py-2 rounded-md text-sm font-bold hover:bg-green-700 flex items-center gap-2 shadow-sm disabled:opacity-50"><i className="fa-solid fa-file-excel"></i> Download via Excel</button>
+                                </div>
+                                <div className="overflow-x-auto rounded-lg border border-slate-200">
+                                    <table className="w-full min-w-[900px] text-sm text-left">
+                                        <thead className="bg-slate-100 uppercase text-xs font-bold text-slate-700 border-b">
+                                            <tr><th className="p-3">Tanggal</th><th className="p-3">Nama</th><th className="p-3">NIK</th><th className="p-3">Jabatan</th><th className="p-3">Site</th><th className="p-3 text-right">Score Akhir</th><th className="p-3 text-center">Aksi</th></tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100">
+                                            {savedRecords.map(r => (
+                                                <tr key={r.id} className="hover:bg-blue-50/50 transition-colors">
+                                                    <td className="p-3 text-slate-500">{r.dateSaved}</td>
+                                                    <td className="p-3 font-semibold text-slate-900">{r.employeeData.name}</td>
+                                                    <td className="p-3 text-slate-600">{r.employeeData.nik}</td>
+                                                    <td className="p-3 text-slate-600">{r.employeeData.position}</td>
+                                                    <td className="p-3 text-slate-600">{r.employeeData.site}</td>
+                                                    <td className="p-3 text-right font-bold text-blue-600">{r.finalScore.toFixed(2)}</td>
+                                                    <td className="p-3 text-center">
+                                                        <button onClick={() => {setEmployeeData(r.employeeData); setCategories(r.categories); setEditingId(r.id); setActiveTab('form');}} className="text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 p-2 rounded mr-2" title="Edit"><i className="fa-solid fa-pen-to-square"></i></button>
+                                                        <button onClick={() => handleDeleteRecord(r.id)} className="text-red-600 hover:text-red-800 bg-red-50 hover:bg-red-100 p-2 rounded" title="Hapus"><i className="fa-solid fa-trash-can"></i></button>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                            {savedRecords.length === 0 && <tr><td colSpan="7" className="p-10 text-center text-slate-400 font-medium">Belum ada data evaluasi.</td></tr>}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        )}
+
+                        {activeTab === 'employees' && (
+                            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 md:p-6 animate-fade-in">
+                                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+                                    <h2 className="text-xl font-bold flex items-center gap-2 text-slate-800"><i className="fa-solid fa-users text-blue-500"></i> Master Karyawan</h2>
+                                    <div className="flex gap-2">
+                                        <a href={`data:text/csv;charset=utf-8,Nama,NIK,Jabatan,Departemen,Site,Supervisor\nJohn Doe,12345,Operator,Operation,Site A,Jane Doe`} download="Template_Karyawan.csv" className="bg-slate-100 text-slate-700 px-3 py-2 rounded-md text-sm font-semibold hover:bg-slate-200 border border-slate-300 flex items-center gap-2"><i className="fa-solid fa-download"></i> Template CSV</a>
+                                        <label className="bg-green-600 text-white px-4 py-2 rounded-md text-sm font-bold hover:bg-green-700 cursor-pointer flex items-center gap-2 shadow-sm">
+                                            <i className="fa-solid fa-upload"></i> Import CSV
+                                            <input type="file" accept=".csv" onChange={handleFileUpload} className="hidden" />
+                                        </label>
+                                    </div>
+                                </div>
+                                
+                                <div className="bg-blue-50/50 border border-blue-100 rounded-xl p-5 mb-6 shadow-inner">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 items-end">
+                                        {['name', 'nik', 'position', 'department', 'site', 'supervisor'].map(f => (
+                                            <div key={f} className="w-full">
+                                                <label className="text-xs font-semibold text-slate-600 uppercase mb-1 flex items-center gap-1"><i className={`fa-solid ${f==='name'?'fa-user':f==='nik'?'fa-id-badge':f==='position'?'fa-briefcase':f==='department'?'fa-building':f==='site'?'fa-location-dot':'fa-user-tie'} text-blue-400`}></i> {f === 'name' ? 'Nama*' : f === 'nik' ? 'NIK*' : f}</label>
+                                                <input type="text" name={f} value={empFormData[f]} onChange={handleEmpFormChange} onKeyDown={handleEmpKeyDown} className="w-full p-2.5 border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm transition-all shadow-sm bg-white" placeholder={`Ketik ${f}...`} />
+                                            </div>
+                                        ))}
+                                        <div className="xl:col-span-6 flex justify-end mt-2">
+                                            <button onClick={handleSaveEmployee} className="bg-blue-600 text-white px-6 py-2 rounded-md text-sm font-bold hover:bg-blue-700 shadow-sm flex items-center gap-2"><i className="fa-solid fa-plus"></i> {editingEmpId ? 'Update Karyawan' : 'Simpan Karyawan'}</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="overflow-x-auto rounded-lg border border-slate-200">
+                                    <table className="w-full min-w-[800px] text-sm text-left">
+                                        <thead className="bg-slate-100 uppercase text-xs font-bold text-slate-700 border-b">
+                                            <tr><th className="p-3">Nama</th><th className="p-3">NIK</th><th className="p-3">Jabatan</th><th className="p-3">Dept</th><th className="p-3">Site</th><th className="p-3 text-center">Aksi</th></tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100">
+                                            {masterEmployees.map(emp => (
+                                                <tr key={emp.id} className="hover:bg-blue-50/50 transition-colors">
+                                                    <td className="p-3 font-semibold text-slate-900">{emp.name}</td>
+                                                    <td className="p-3 text-slate-600">{emp.nik}</td><td className="p-3 text-slate-600">{emp.position}</td><td className="p-3 text-slate-600">{emp.department}</td><td className="p-3 text-slate-600">{emp.site}</td>
+                                                    <td className="p-3 text-center">
+                                                        <button onClick={() => handleEditEmployee(emp)} className="text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 p-2 rounded mr-2" title="Edit"><i className="fa-solid fa-pen-to-square"></i></button>
+                                                        <button onClick={() => handleDeleteEmployee(emp.id)} className="text-red-600 hover:text-red-800 bg-red-50 hover:bg-red-100 p-2 rounded" title="Hapus"><i className="fa-solid fa-trash-can"></i></button>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                            {masterEmployees.length === 0 && <tr><td colSpan="6" className="p-10 text-center text-slate-400 font-medium">Belum ada karyawan. Input di atas atau Import CSV.</td></tr>}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        )}
+                        
+                    </div>
+                </div>
+            );
+        };
+
+        // Render App
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
